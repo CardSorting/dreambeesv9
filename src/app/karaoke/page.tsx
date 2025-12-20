@@ -14,6 +14,8 @@ import { generateBackgroundImage, generateLrcFromAudio, generateStoryboardFromAu
 import { db } from '@/lib/firebase';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { useAuth } from '@/context/AuthContext';
+import { ProjectService } from '@/services/ProjectService';
+import { useSearchParams } from 'next/navigation';
 
 const fileToBase64 = (file: File): Promise<string> => {
     return new Promise((resolve, reject) => {
@@ -35,8 +37,12 @@ type AspectRatio = '16:9' | '9:16';
 
 const KaraokePage: React.FC = () => {
     const { user } = useAuth();
-    // Global Flow
-    const [hasApiKey, setHasApiKey] = useState(true); // Default to true for now, can be configured via env
+    const searchParams = useSearchParams();
+    const projectIdParam = searchParams.get('id');
+
+    // State
+    const [projectId, setProjectId] = useState<string | null>(projectIdParam);
+    const [hasApiKey, setHasApiKey] = useState(true);
     const [currentStep, setCurrentStep] = useState<Step>('upload');
 
     // Settings
@@ -103,6 +109,49 @@ const KaraokePage: React.FC = () => {
     useEffect(() => {
         if (audioRef.current) audioRef.current.volume = volume;
     }, [volume]);
+
+    // --- AUTO-SAVE ---
+    useEffect(() => {
+        if (!user || !projectId || currentStep === 'upload') return;
+
+        const saveTimeout = setTimeout(async () => {
+            try {
+                await ProjectService.updateProject(projectId, {
+                    title: audioFile?.name || "Untitled Masterpiece",
+                    lrcContent,
+                    scenes,
+                    aspectRatio,
+                    selectedStyle
+                });
+                console.log("Project auto-saved!");
+            } catch (err) {
+                console.error("Auto-save failed", err);
+            }
+        }, 2000); // Debounce saves
+
+        return () => clearTimeout(saveTimeout);
+    }, [lrcContent, scenes, aspectRatio, selectedStyle, user, projectId, currentStep, audioFile]);
+
+    // --- LOAD PROJECT ---
+    useEffect(() => {
+        const loadProject = async () => {
+            if (!projectIdParam || !user) return;
+            try {
+                const project = await ProjectService.getProject(projectIdParam);
+                if (project && project.userId === user.uid) {
+                    setLrcContent(project.lrcContent);
+                    setScenes(project.scenes);
+                    setAspectRatio(project.aspectRatio);
+                    setSelectedStyle(project.selectedStyle);
+                    setCurrentStep('studio');
+                    // Note: audio source still needs to be provided by user or stored in cloud
+                }
+            } catch (err) {
+                console.error("Failed to load project", err);
+            }
+        };
+        loadProject();
+    }, [projectIdParam, user]);
 
     // --- IMAGE GENERATION QUEUE ---
     useEffect(() => {
@@ -214,6 +263,23 @@ const KaraokePage: React.FC = () => {
 
                 setScenes(sceneObjects);
                 setProcessingStatus(prev => ({ ...prev, storyboard: 'success' }));
+
+                // Create project in Firestore
+                if (user) {
+                    try {
+                        const newId = await ProjectService.createProject({
+                            userId: user.uid,
+                            title: file.name,
+                            lrcContent: lyricsResult.status === 'fulfilled' ? lyricsResult.value : "",
+                            scenes: sceneObjects,
+                            aspectRatio,
+                            selectedStyle
+                        });
+                        setProjectId(newId);
+                    } catch (err) {
+                        console.error("Failed to initialize project in Firestore", err);
+                    }
+                }
 
                 setTimeout(() => setCurrentStep('studio'), 800);
             } else {

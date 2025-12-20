@@ -43,6 +43,12 @@ export default function UploadPage() {
     const onSuccess = async (res: any) => {
         console.log("Success", res);
         try {
+            // Generate search keywords
+            const keywords = (title || res.name)
+                .toLowerCase()
+                .split(/\s+/)
+                .filter((k: string) => k.length > 0);
+
             // Save to Firestore
             await addDoc(collection(db, "videos"), {
                 title: title || res.name,
@@ -54,6 +60,10 @@ export default function UploadPage() {
                 ownerEmail: user?.email,
                 id: res.fileId,
                 visibility: "public",
+                viewCount: 0,
+                likeCount: 0,
+                commentCount: 0,
+                searchKeywords: keywords,
                 createdAt: serverTimestamp(),
             });
             router.push("/");

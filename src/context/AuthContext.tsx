@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
+import { UserService } from "@/services/UserService";
 
 interface AuthContextType {
     user: User | null;
@@ -19,9 +20,15 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        const unsubscribe = onAuthStateChanged(auth, (user) => {
+        const unsubscribe = onAuthStateChanged(auth, async (user) => {
             setUser(user);
-            setLoading(true); // Always set loading to true initially or keep track of first load
+            if (user) {
+                try {
+                    await UserService.syncUser(user);
+                } catch (err) {
+                    console.error("Profile sync failed", err);
+                }
+            }
             setLoading(false);
         });
 
