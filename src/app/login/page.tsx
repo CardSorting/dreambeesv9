@@ -8,7 +8,7 @@ import {
     signInWithPopup,
     GoogleAuthProvider
 } from "firebase/auth";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 
 export default function LoginPage() {
     const [isLogin, setIsLogin] = useState(true);
@@ -16,6 +16,8 @@ export default function LoginPage() {
     const [password, setPassword] = useState("");
     const [error, setError] = useState("");
     const router = useRouter();
+    const searchParams = useSearchParams();
+    const redirect = searchParams.get("redirect") || "/";
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -26,7 +28,7 @@ export default function LoginPage() {
             } else {
                 await createUserWithEmailAndPassword(auth, email, password);
             }
-            router.push("/");
+            router.push(redirect);
         } catch (err: any) {
             setError(err.message);
         }
@@ -36,7 +38,7 @@ export default function LoginPage() {
         try {
             const provider = new GoogleAuthProvider();
             await signInWithPopup(auth, provider);
-            router.push("/");
+            router.push(redirect);
         } catch (err: any) {
             setError(err.message);
         }

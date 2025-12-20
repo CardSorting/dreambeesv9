@@ -16,6 +16,7 @@ import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { useAuth } from '@/context/AuthContext';
 import { ProjectService } from '@/services/ProjectService';
 import { useSearchParams } from 'next/navigation';
+import ProtectedRoute from '@/components/ProtectedRoute';
 
 const fileToBase64 = (file: File): Promise<string> => {
     return new Promise((resolve, reject) => {
@@ -757,22 +758,24 @@ const KaraokePage: React.FC = () => {
     };
 
     return (
-        <div className="bg-slate-950 min-h-screen font-sans selection:bg-indigo-500/30">
-            <audio ref={audioRef} src={audioSrc || undefined} crossOrigin="anonymous" />
+        <ProtectedRoute>
+            <div className="bg-slate-950 min-h-screen font-sans selection:bg-indigo-500/30">
+                <audio ref={audioRef} src={audioSrc || undefined} crossOrigin="anonymous" />
 
-            {errorMsg && currentStep !== 'processing' && currentStep !== 'upload' && (
-                <div className="fixed top-4 right-4 z-[100] bg-red-500 text-white px-6 py-4 rounded shadow-2xl animate-in slide-in-from-top-4 flex items-center gap-4">
-                    <AlertCircle className="w-5 h-5" />
-                    {errorMsg}
-                    <button onClick={() => setErrorMsg(null)} className="ml-2 opacity-50 hover:opacity-100">✕</button>
-                </div>
-            )}
+                {errorMsg && currentStep !== 'processing' && currentStep !== 'upload' && (
+                    <div className="fixed top-4 right-4 z-[100] bg-red-500 text-white px-6 py-4 rounded shadow-2xl animate-in slide-in-from-top-4 flex items-center gap-4">
+                        <AlertCircle className="w-5 h-5" />
+                        {errorMsg}
+                        <button onClick={() => setErrorMsg(null)} className="ml-2 opacity-50 hover:opacity-100">✕</button>
+                    </div>
+                )}
 
-            {currentStep === 'upload' && renderUpload()}
-            {currentStep === 'processing' && renderProcessing()}
-            {currentStep === 'studio' && renderStudio()}
-            {currentStep === 'export' && renderExport()}
-        </div>
+                {currentStep === 'upload' && renderUpload()}
+                {currentStep === 'processing' && renderProcessing()}
+                {currentStep === 'studio' && renderStudio()}
+                {currentStep === 'export' && renderExport()}
+            </div>
+        </ProtectedRoute>
     );
 };
 
