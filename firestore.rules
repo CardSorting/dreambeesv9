@@ -1,0 +1,118 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // --- Helper Functions ---
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isUser(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isOwner(resource) {
+      return isAuthenticated() && resource.data.userId == request.auth.uid;
+    }
+
+    function isSelf(userId) {
+      return isUser(userId);
+    }
+
+    // Check if any of the specified fields are being modified
+    function isNotUpdatingProtectedFields(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- User Profiles ---
+    
+    match /users/{userId} {
+      // Profiles are publicly readable for discovery
+      allow read: if true;
+      
+      // Users can only create their own profile
+      allow create: if isSelf(userId);
+      
+      // Users can update their own profile, but ONLY specific fields
+      // Financial and system fields are protected from client-side writes
+      allow update: if isSelf(userId) && (
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'displayName', 
+          'photoURL', 
+          'avatarUrl',
+          'bio', 
+          'username',
+          'updatedAt'
+        ])
+      );
+      
+      allow delete: if false; // Profiles shouldn't be deleted easily from client
+
+      // User's private bookmarks
+      match /bookmarks/{videoId} {
+        allow read, write: if isSelf(userId);
+      }
+
+      // User's private subscription details
+      match /subscriptions/{subId} {
+        allow read: if isSelf(userId);
+        allow write: if false; // Read-only for client, managed by backend
+      }
+    }
+
+    // --- Projects (The core content) ---
+    
+    match /projects/{projectId} {
+      // Completed projects are public. Everything else belongs to the owner.
+      allow read: if (resource.data.status == 'completed') || isOwner(resource);
+      
+      // Create project: must be logged in and set themselves as owner
+      allow create: if isAuthenticated() 
+                    && request.resource.data.userId == request.auth.uid
+                    && request.resource.data.status in ['draft', 'processing', 'completed'];
+      
+      // Update project: only owner. Cannot change ownership.
+      allow update: if isOwner(resource) 
+                    && request.resource.data.userId == resource.data.userId
+                    && isNotUpdatingProtectedFields(['createdAt', 'userId']);
+      
+      // Delete project: only owner
+      allow delete: if isOwner(resource);
+    }
+
+    // --- Webhook Events (Internal Only) ---
+    match /webhookEvents/{eventId} {
+      allow read, write: if false; // Only manageable by Admin SDK/Service Account
+    }
+
+    // --- Collections (Playlists/Albums) ---
+    
+    match /collections/{collectionId} {
+      allow read: if (resource.data.isPublic == true) || isOwner(resource);
+      
+      allow create: if isAuthenticated() 
+                    && request.resource.data.userId == request.auth.uid;
+      
+      allow update: if isOwner(resource) 
+                    && request.resource.data.userId == resource.data.userId;
+      
+      allow delete: if isOwner(resource);
+    }
+
+    // --- Jobs (Backend processing tasks) ---
+    
+    match /jobs/{jobId} {
+      // Jobs are strictly private to the user who started them
+      allow read, update, delete: if isOwner(resource);
+      
+      allow create: if isAuthenticated() 
+                    && request.resource.data.userId == request.auth.uid;
+    }
+  }
+}
