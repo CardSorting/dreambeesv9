@@ -1,25 +1,11 @@
 {
   "indexes": [
     {
-      "collectionGroup": "collections",
+      "collectionGroup": "videos",
       "queryScope": "COLLECTION",
       "fields": [
         {
-          "fieldPath": "userId",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "updatedAt",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "projects",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "status",
+          "fieldPath": "ownerUid",
           "order": "ASCENDING"
         },
         {
@@ -29,15 +15,11 @@
       ]
     },
     {
-      "collectionGroup": "projects",
+      "collectionGroup": "videos",
       "queryScope": "COLLECTION",
       "fields": [
         {
-          "fieldPath": "status",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "metadata.style",
+          "fieldPath": "visibility",
           "order": "ASCENDING"
         },
         {
@@ -47,7 +29,21 @@
       ]
     },
     {
-      "collectionGroup": "projects",
+      "collectionGroup": "notifications",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "recipientId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "likes",
       "queryScope": "COLLECTION",
       "fields": [
         {
@@ -55,7 +51,17 @@
           "order": "ASCENDING"
         },
         {
-          "fieldPath": "status",
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "userFollowing",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "followerUid",
           "order": "ASCENDING"
         },
         {
